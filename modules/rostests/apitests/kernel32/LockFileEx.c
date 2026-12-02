@@ -148,6 +148,88 @@ Cleanup:
         CloseHandle(Second);
 }
 
+static VOID
+WriteSizedFile(
+    _In_ PCWSTR Path,
+    _In_ ULONG Size)
+{
+    HANDLE File;
+    LARGE_INTEGER Position;
+    BYTE Byte = 0;
+    DWORD Written = 0;
+
+    File = CreateFileW(Path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    ok(File != INVALID_HANDLE_VALUE, "CreateFileW failed: %lu\n", GetLastError());
+    if (File == INVALID_HANDLE_VALUE)
+        return;
+    Position.QuadPart = Size - 1;
+    ok(SetFilePointerEx(File, Position, NULL, FILE_BEGIN), "SetFilePointerEx failed: %lu\n", GetLastError());
+    ok(WriteFile(File, &Byte, 1, &Written, NULL) && Written == 1, "WriteFile failed: %lu\n", GetLastError());
+    CloseHandle(File);
+}
+
+static VOID
+CheckCopyLockedBeyondEof(
+    _In_ PCWSTR Path,
+    _In_ PCWSTR CopyPath,
+    _In_ ULONG Size,
+    _In_ BOOL ExpectCopy)
+{
+    static BYTE ReadBuffer[0x40000];
+    HANDLE First, Second;
+    BOOL Success;
+    DWORD Error;
+    DWORD BytesRead = 0;
+
+    WriteSizedFile(Path, Size);
+    First = OpenShared(Path);
+    Second = OpenShared(Path);
+    ok(First != INVALID_HANDLE_VALUE && Second != INVALID_HANDLE_VALUE, "copy-lock open failed with %lu\n", GetLastError());
+    if (First == INVALID_HANDLE_VALUE || Second == INVALID_HANDLE_VALUE)
+        goto Cleanup;
+
+    Success = LockRange(First, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0x10000, 1);
+    ok(Success, "copy-lock lock failed with %lu\n", GetLastError());
+    if (!Success)
+        goto Cleanup;
+
+    Success = ReadFile(Second, ReadBuffer, sizeof(ReadBuffer), &BytesRead, NULL);
+    Error = Success ? 0 : GetLastError();
+    ok(!Success && Error == ERROR_LOCK_VIOLATION,
+       "size %lu: locked over-EOF read returned %d error %lu bytes %lu\n", Size, Success, Error, BytesRead);
+
+    DeleteFileW(CopyPath);
+    Success = CopyFileW(Path, CopyPath, FALSE);
+    Error = Success ? 0 : GetLastError();
+    if (ExpectCopy)
+        ok(Success, "size %lu: CopyFileW beyond-EOF lock failed with %lu\n", Size, Error);
+    else
+        ok(!Success && Error == ERROR_LOCK_VIOLATION,
+           "size %lu: CopyFileW covered lock returned %d error %lu\n", Size, Success, Error);
+
+    Success = UnlockRange(First, 0x10000, 1);
+    ok(Success, "copy-lock unlock failed with %lu\n", GetLastError());
+
+Cleanup:
+    if (First != INVALID_HANDLE_VALUE)
+        CloseHandle(First);
+    if (Second != INVALID_HANDLE_VALUE)
+        CloseHandle(Second);
+    DeleteFileW(CopyPath);
+}
+
+static VOID
+TestCopyFileLockedBeyondEof(
+    _In_ PCWSTR Path)
+{
+    WCHAR CopyPath[MAX_PATH];
+
+    lstrcpyW(CopyPath, Path);
+    lstrcatW(CopyPath, L".copy");
+    CheckCopyLockedBeyondEof(Path, CopyPath, 2048, TRUE);
+    CheckCopyLockedBeyondEof(Path, CopyPath, 0x11000, FALSE);
+}
+
 static BOOL
 ExpectLockViolation(
     _In_ PWORKER Worker,
@@ -343,6 +425,7 @@ START_TEST(LockFileEx)
     CloseHandle(File);
 
     TestSemantics(Path);
+    TestCopyFileLockedBeyondEof(Path);
     TestSqliteStress(Path);
 
     DeleteFileW(Path);
