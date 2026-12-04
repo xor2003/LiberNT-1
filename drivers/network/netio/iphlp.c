@@ -124,13 +124,13 @@ NetioQueryInterfaceEntities(
     TDIEntityID *Buffer;
     ULONG Length = 16 * sizeof(TDIEntityID);
     ULONG Returned = 0;
-    ULONG Attempt;
+    const ULONG MaximumLength = MAX_TDI_ENTITIES * sizeof(TDIEntityID);
     NTSTATUS Status;
 
     *Entities = NULL;
     *Count = 0;
 
-    for (Attempt = 0; Attempt < 4; Attempt++)
+    for (;;)
     {
         Buffer = ExAllocatePoolWithTag(PagedPool, Length, NETIO_IPHLP_TAG);
         if (Buffer == NULL)
@@ -140,18 +140,21 @@ NetioQueryInterfaceEntities(
                                Buffer, Length, &Returned);
         if (NT_SUCCESS(Status))
         {
+            if (Returned > Length || Returned % sizeof(*Buffer) != 0)
+            {
+                ExFreePoolWithTag(Buffer, NETIO_IPHLP_TAG);
+                return STATUS_DATA_ERROR;
+            }
             *Entities = Buffer;
             *Count = Returned / sizeof(TDIEntityID);
             return STATUS_SUCCESS;
         }
 
         ExFreePoolWithTag(Buffer, NETIO_IPHLP_TAG);
-        if (Status != STATUS_BUFFER_TOO_SMALL || Returned <= Length)
+        if (Status != STATUS_BUFFER_TOO_SMALL || Length >= MaximumLength)
             return Status;
-        Length = Returned;
+        Length = min(Length * 2, MaximumLength);
     }
-
-    return STATUS_BUFFER_TOO_SMALL;
 }
 
 static
@@ -384,6 +387,7 @@ NetioFillInterfaceRow(
     ULONG64 LinkSpeed;
     NTSTATUS Status;
     PCWSTR GuidText;
+    GUID InterfaceGuid;
 
     RtlZeroMemory(Description, sizeof(Description));
     RtlZeroMemory(EntryBuffer, sizeof(EntryBuffer));
@@ -406,12 +410,14 @@ NetioFillInterfaceRow(
     RtlCopyMemory(Row->Description, Description, sizeof(Row->Description));
 
     GuidText = wcschr(Description, L'{');
-    if (GuidText != NULL && NetioParseGuidText(GuidText, &Row->InterfaceGuid))
+    if (GuidText != NULL && wcslen(GuidText) >= 38 && NetioParseGuidText(GuidText, &InterfaceGuid))
     {
+        Row->InterfaceGuid = InterfaceGuid;
         NetioReadConnectionAlias(GuidText, Row->Alias, RTL_NUMBER_OF(Row->Alias));
     }
 
-    PhysicalLength = min(Entry->if_physaddrlen, IF_MAX_PHYS_ADDRESS_LENGTH);
+    C_ASSERT(sizeof(Entry->if_physaddr) <= sizeof(Row->PhysicalAddress));
+    PhysicalLength = min(Entry->if_physaddrlen, sizeof(Entry->if_physaddr));
     Row->PhysicalAddressLength = PhysicalLength;
     RtlCopyMemory(Row->PhysicalAddress, Entry->if_physaddr, PhysicalLength);
     RtlCopyMemory(Row->PermanentPhysicalAddress, Entry->if_physaddr, PhysicalLength);
@@ -493,7 +499,8 @@ NetioEnumerateInterfaceTable(
             InterfaceCount++;
     }
 
-    Size = FIELD_OFFSET(MIB_IF_TABLE2, Table[InterfaceCount]);
+    C_ASSERT(MAX_TDI_ENTITIES <= (MAXULONG - FIELD_OFFSET(MIB_IF_TABLE2, Table)) / sizeof(MIB_IF_ROW2));
+    Size = FIELD_OFFSET(MIB_IF_TABLE2, Table) + (SIZE_T)InterfaceCount * sizeof(MIB_IF_ROW2);
     Result = ExAllocatePoolWithTag(PagedPool, Size, NETIO_IPHLP_TAG);
     if (Result == NULL)
     {
@@ -506,8 +513,10 @@ NetioEnumerateInterfaceTable(
     {
         if (Entities[i].tei_entity != IF_ENTITY)
             continue;
-        if (NT_SUCCESS(NetioFillInterfaceRow(Tcp, &Entities[i], Level, &Result->Table[RowCount])))
-            RowCount++;
+        Status = NetioFillInterfaceRow(Tcp, &Entities[i], Level, &Result->Table[RowCount]);
+        if (!NT_SUCCESS(Status))
+            goto Done;
+        RowCount++;
     }
     Result->NumEntries = RowCount;
     *Table = Result;
