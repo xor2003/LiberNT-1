@@ -8,6 +8,7 @@
 
 #include "precomp.h"
 #include <libernt/drivers/qosmark.h>
+#include <libernt/drivers/tcplisten.h>
 
 TDI_STATUS SetAddressFileInfo(TDIObjectID *ID,
                               PADDRESS_FILE AddrFile,
@@ -16,6 +17,24 @@ TDI_STATUS SetAddressFileInfo(TDIObjectID *ID,
 {
     switch (ID->toi_id)
     {
+      case AO_OPTION_TCP_START_LISTENER:
+      {
+         PCONNECTION_ENDPOINT Listener;
+         NTSTATUS Status;
+         ULONG Reuse = 0;
+         if (AddrFile->Protocol != IPPROTO_TCP)
+             return TDI_INVALID_PARAMETER;
+         if (BufferSize != 0)
+         {
+             if (!Buffer || BufferSize != sizeof(Reuse))
+                 return TDI_INVALID_PARAMETER;
+             RtlCopyMemory(&Reuse, Buffer, sizeof(Reuse));
+         }
+         Status = TCPGetListener(AddrFile, Reuse ? TcpListenerForSharedBind : TcpListenerForBind, &Listener);
+         if (NT_SUCCESS(Status))
+             DereferenceObject(Listener);
+         return Status;
+      }
       case AO_OPTION_MCASTIF:
       {
          ULONG Selector;

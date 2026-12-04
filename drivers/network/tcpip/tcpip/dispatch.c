@@ -16,6 +16,7 @@
 #include <pseh/pseh2.h>
 #include <tcpip_undoc.h>
 #include <libernt/drivers/qosmark.h>
+#include <libernt/drivers/tcplisten.h>
 
 C_ASSERT(TCP_SOCKET_QOS_DSCP == AO_OPTION_QOS_DSCP);
 
@@ -646,8 +647,6 @@ NTSTATUS DispTdiListen(
   PTRANSPORT_CONTEXT TranContext;
   PIO_STACK_LOCATION IrpSp;
   NTSTATUS Status = STATUS_SUCCESS;
-  BOOLEAN NewListener = FALSE;
-  BOOLEAN CloseListener = FALSE;
 
   TI_DbgPrint(DEBUG_IRP, ("Called.\n"));
 
@@ -683,55 +682,10 @@ NTSTATUS DispTdiListen(
      goto done;
   }
 
-  LockObject(Connection->AddressFile);
-
-  /* Listening will require us to create a listening socket and store it in
-   * the address file.  It will be signalled, and attempt to complete an irp
-   * when a new connection arrives. */
-  /* The important thing to note here is that the irp we'll complete belongs
-   * to the socket to be accepted onto, not the listener */
-  if( !Connection->AddressFile->Listener ) {
-      Connection->AddressFile->Listener =
-	  TCPAllocateConnectionEndpoint( NULL );
-
-      if( !Connection->AddressFile->Listener )
-	  Status = STATUS_NO_MEMORY;
-
-      if( NT_SUCCESS(Status) ) {
-          ReferenceObject(Connection->AddressFile);
-	  Connection->AddressFile->Listener->AddressFile =
-	      Connection->AddressFile;
-	  NewListener = TRUE;
-      }
-  }
-
-  if( NT_SUCCESS(Status) ) {
-      Listener = Connection->AddressFile->Listener;
-      ReferenceObject(Listener);
-  }
-
-  UnlockObject(Connection->AddressFile);
-
-  if( NewListener ) {
-      Status = TCPSocket( Listener,
-			  Connection->AddressFile->Family,
-			  SOCK_STREAM,
-			  Connection->AddressFile->Protocol );
-
-      if( NT_SUCCESS(Status) ) {
-	  ReferenceObject(Listener);
-	  Status = TCPListen( Listener, 1024 );
-	  /* BACKLOG */
-	  CloseListener = !NT_SUCCESS(Status);
-      }
-  }
-
-  if( !NT_SUCCESS(Status) ) {
+  Status = TCPGetListener(Connection->AddressFile, TcpListenerForAccept, &Listener);
+  if (!NT_SUCCESS(Status))
+  {
       UnlockObject(Connection);
-      if( CloseListener )
-	  TCPClose( Listener );
-      if( Listener )
-	  DereferenceObject(Listener);
       goto done;
   }
 
@@ -1786,7 +1740,7 @@ NTSTATUS DispTdiSetInformationEx(
     Request.RequestContext      = NULL;
 
     if (Irp->RequestorMode != KernelMode && Info->ID.toi_class == INFO_CLASS_PROTOCOL &&
-        Info->ID.toi_id == AO_OPTION_QOS_DSCP &&
+        (Info->ID.toi_id == AO_OPTION_QOS_DSCP || Info->ID.toi_id == AO_OPTION_TCP_START_LISTENER) &&
         (Info->ID.toi_type == INFO_TYPE_ADDRESS_OBJECT || Info->ID.toi_type == INFO_TYPE_CONNECTION))
     {
         return STATUS_ACCESS_DENIED;
