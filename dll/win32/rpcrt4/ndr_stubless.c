@@ -1664,6 +1664,22 @@ void WINAPI NdrServerCallAll( PRPC_MESSAGE msg )
     FIXME("%p stub\n", msg);
 }
 
+/***********************************************************************
+ *            Ndr64AsyncServerCallAll [RPCRT4.@]
+ *
+ * Server-side dispatcher for 64-bit-NDR async calls. Windows 11 exports it
+ * (icarus.exe of the avast installer imports it statically). The async server
+ * path is shared with NdrAsyncServerCall for the interpreted stubs we support;
+ * genuine NDR64 transfer-syntax marshalling is not implemented yet.
+ */
+void RPC_ENTRY NdrAsyncServerCall(PRPC_MESSAGE pRpcMsg);
+
+void WINAPI Ndr64AsyncServerCallAll( PRPC_MESSAGE msg )
+{
+    FIXME("%p: semi-stub, using NdrAsyncServerCall\n", msg);
+    NdrAsyncServerCall(msg);
+}
+
 /* Helper for ndr_async_client_call, to factor out the part that may or may not be
  * guarded by a try/except block. */
 static void do_ndr_async_client_call( const MIDL_STUB_DESC *pStubDesc, PFORMAT_STRING pFormat, void **stack_top )
@@ -1683,8 +1699,10 @@ static void do_ndr_async_client_call( const MIDL_STUB_DESC *pStubDesc, PFORMAT_S
     const NDR_PROC_HEADER * pProcHeader = (const NDR_PROC_HEADER *)&pFormat[0];
     RPC_STATUS status;
 
-    /* Later NDR language versions probably won't be backwards compatible */
-    if (pStubDesc->Version > 0x60001)
+    /* Later NDR language versions probably won't be backwards compatible.
+       Windows 11 accepts the Windows 8 MIDL stub format (0x60002); the
+       interpreted OIF format is backward compatible for it. */
+    if (pStubDesc->Version > 0x60002)
     {
         FIXME("Incompatible stub description version: 0x%lx\n", pStubDesc->Version);
         RpcRaiseException(RPC_X_WRONG_STUB_VERSION);
