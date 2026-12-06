@@ -8,11 +8,13 @@
 #define STANDALONE
 #include <apitest.h>
 
+extern void func_AsyncClientCall(void);
 extern void func_EmbeddedPointers(void);
 extern void func_ServerRestart(void);
 
 const struct test winetest_testlist[] =
 {
+    { "AsyncClientCall", func_AsyncClientCall },
     { "EmbeddedPointers", func_EmbeddedPointers },
     { "ServerRestart", func_ServerRestart },
     { 0, 0 }
