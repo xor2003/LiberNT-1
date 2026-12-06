@@ -548,3 +548,4 @@
 @ stub tree_into_ndr
 @ stub tree_peek_ndr
 @ stub tree_size_ndr
+@ stdcall -arch=win64 Ndr64AsyncServerCallAll(ptr)
