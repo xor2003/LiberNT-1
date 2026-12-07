@@ -698,9 +698,9 @@ KsecWriteStringProperty(
     return STATUS_SUCCESS;
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptOpenAlgorithmProvider(
+KsecOpenAlgorithmProviderImpl(
     BCRYPT_ALG_HANDLE *Handle,
     LPCWSTR AlgorithmId,
     LPCWSTR Implementation,
@@ -734,6 +734,22 @@ BCryptOpenAlgorithmProvider(
     Algorithm->ChainMode = KsecChainCbc;
     *Handle = Algorithm;
     return STATUS_SUCCESS;
+}
+
+NTSTATUS
+WINAPI
+BCryptOpenAlgorithmProvider(
+    BCRYPT_ALG_HANDLE *Handle,
+    LPCWSTR AlgorithmId,
+    LPCWSTR Implementation,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecOpenAlgorithmProviderImpl(Handle, AlgorithmId, Implementation, Flags);
+    DbgPrint("KSECDIAG: OpenAlgorithmProvider %ls impl=%ls flags=%lx st=%08lx caller=%p\n",
+             AlgorithmId != NULL ? AlgorithmId : L"(null)",
+             Implementation != NULL ? Implementation : L"(null)",
+             Flags, (ULONG)Status, _ReturnAddress());
+    return Status;
 }
 
 NTSTATUS
@@ -1675,9 +1691,9 @@ KsecImportEccP256Key(
     return STATUS_SUCCESS;
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptImportKeyPair(
+KsecImportKeyPairImpl(
     BCRYPT_ALG_HANDLE AlgorithmHandle,
     BCRYPT_KEY_HANDLE DecryptKey,
     LPCWSTR BlobType,
@@ -1713,6 +1729,24 @@ BCryptImportKeyPair(
         return KsecImportEccP256Key(Algorithm->Id, Input, InputSize, KeyHandle);
     }
     return STATUS_NOT_SUPPORTED;
+}
+
+NTSTATUS
+WINAPI
+BCryptImportKeyPair(
+    BCRYPT_ALG_HANDLE AlgorithmHandle,
+    BCRYPT_KEY_HANDLE DecryptKey,
+    LPCWSTR BlobType,
+    BCRYPT_KEY_HANDLE *KeyHandle,
+    UCHAR *Input,
+    ULONG InputSize,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecImportKeyPairImpl(AlgorithmHandle, DecryptKey, BlobType, KeyHandle, Input, InputSize, Flags);
+    DbgPrint("KSECDIAG: ImportKeyPair blob=%ls size=%lx flags=%lx st=%08lx caller=%p\n",
+             BlobType != NULL ? BlobType : L"(null)",
+             InputSize, Flags, (ULONG)Status, _ReturnAddress());
+    return Status;
 }
 
 NTSTATUS
@@ -1969,9 +2003,9 @@ KsecGetSecret(
     return Secret != NULL && Secret->Header.Magic == KSEC_MAGIC_SECRET ? Secret : NULL;
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptSecretAgreement(
+KsecSecretAgreementImpl(
     BCRYPT_KEY_HANDLE PrivateKeyHandle,
     BCRYPT_KEY_HANDLE PublicKeyHandle,
     BCRYPT_SECRET_HANDLE *SecretHandle,
@@ -2013,6 +2047,20 @@ BCryptSecretAgreement(
     return STATUS_SUCCESS;
 }
 
+NTSTATUS
+WINAPI
+BCryptSecretAgreement(
+    BCRYPT_KEY_HANDLE PrivateKeyHandle,
+    BCRYPT_KEY_HANDLE PublicKeyHandle,
+    BCRYPT_SECRET_HANDLE *SecretHandle,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecSecretAgreementImpl(PrivateKeyHandle, PublicKeyHandle, SecretHandle, Flags);
+    DbgPrint("KSECDIAG: SecretAgreement flags=%lx st=%08lx caller=%p\n",
+             Flags, (ULONG)Status, _ReturnAddress());
+    return Status;
+}
+
 static PCSYMCRYPT_HASH
 KsecKdfHashFromBuffer(
     _In_ const BCryptBuffer *Buffer)
@@ -2031,9 +2079,9 @@ KsecKdfHashFromBuffer(
     return NULL;
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptDeriveKey(
+KsecDeriveKeyImpl(
     BCRYPT_SECRET_HANDLE SecretHandle,
     LPCWSTR Kdf,
     BCryptBufferDesc *Parameters,
@@ -2172,6 +2220,24 @@ BCryptDeriveKey(
 
 NTSTATUS
 WINAPI
+BCryptDeriveKey(
+    BCRYPT_SECRET_HANDLE SecretHandle,
+    LPCWSTR Kdf,
+    BCryptBufferDesc *Parameters,
+    PUCHAR Output,
+    ULONG OutputSize,
+    ULONG *ResultSize,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecDeriveKeyImpl(SecretHandle, Kdf, Parameters, Output, OutputSize, ResultSize, Flags);
+    DbgPrint("KSECDIAG: DeriveKey kdf=%ls flags=%lx st=%08lx caller=%p\n",
+             Kdf != NULL ? Kdf : L"(null)",
+             Flags, (ULONG)Status, _ReturnAddress());
+    return Status;
+}
+
+NTSTATUS
+WINAPI
 BCryptDestroySecret(
     BCRYPT_SECRET_HANDLE SecretHandle)
 {
@@ -2207,9 +2273,9 @@ KsecGetRsaOid(
     return STATUS_SUCCESS;
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptVerifySignature(
+KsecVerifySignatureImpl(
     BCRYPT_KEY_HANDLE Handle,
     PVOID Padding,
     UCHAR *Hash,
@@ -2293,6 +2359,23 @@ BCryptVerifySignature(
     if (Error == SYMCRYPT_SIGNATURE_VERIFICATION_FAILURE)
         return STATUS_INVALID_SIGNATURE;
     return Error == SYMCRYPT_NO_ERROR ? STATUS_SUCCESS : STATUS_INTERNAL_ERROR;
+}
+
+NTSTATUS
+WINAPI
+BCryptVerifySignature(
+    BCRYPT_KEY_HANDLE Handle,
+    PVOID Padding,
+    UCHAR *Hash,
+    ULONG HashSize,
+    UCHAR *Signature,
+    ULONG SignatureSize,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecVerifySignatureImpl(Handle, Padding, Hash, HashSize, Signature, SignatureSize, Flags);
+    DbgPrint("KSECDIAG: VerifySignature hashsize=%lx sigsize=%lx flags=%lx st=%08lx caller=%p\n",
+             HashSize, SignatureSize, Flags, (ULONG)Status, _ReturnAddress());
+    return Status;
 }
 
 NTSTATUS
