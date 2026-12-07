@@ -745,7 +745,7 @@ BCryptOpenAlgorithmProvider(
     ULONG Flags)
 {
     NTSTATUS Status = KsecOpenAlgorithmProviderImpl(Handle, AlgorithmId, Implementation, Flags);
-    DbgPrint("KSECDIAG: OpenAlgorithmProvider %ls impl=%ls flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: OpenAlgorithmProvider %ls impl=%ls flags=%lx st=%08lx caller=%p\n",
              AlgorithmId != NULL ? AlgorithmId : L"(null)",
              Implementation != NULL ? Implementation : L"(null)",
              Flags, (ULONG)Status, _ReturnAddress());
@@ -1743,7 +1743,7 @@ BCryptImportKeyPair(
     ULONG Flags)
 {
     NTSTATUS Status = KsecImportKeyPairImpl(AlgorithmHandle, DecryptKey, BlobType, KeyHandle, Input, InputSize, Flags);
-    DbgPrint("KSECDIAG: ImportKeyPair blob=%ls size=%lx flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: ImportKeyPair blob=%ls size=%lx flags=%lx st=%08lx caller=%p\n",
              BlobType != NULL ? BlobType : L"(null)",
              InputSize, Flags, (ULONG)Status, _ReturnAddress());
     return Status;
@@ -2056,7 +2056,7 @@ BCryptSecretAgreement(
     ULONG Flags)
 {
     NTSTATUS Status = KsecSecretAgreementImpl(PrivateKeyHandle, PublicKeyHandle, SecretHandle, Flags);
-    DbgPrint("KSECDIAG: SecretAgreement flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: SecretAgreement flags=%lx st=%08lx caller=%p\n",
              Flags, (ULONG)Status, _ReturnAddress());
     return Status;
 }
@@ -2230,7 +2230,7 @@ BCryptDeriveKey(
     ULONG Flags)
 {
     NTSTATUS Status = KsecDeriveKeyImpl(SecretHandle, Kdf, Parameters, Output, OutputSize, ResultSize, Flags);
-    DbgPrint("KSECDIAG: DeriveKey kdf=%ls flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: DeriveKey kdf=%ls flags=%lx st=%08lx caller=%p\n",
              Kdf != NULL ? Kdf : L"(null)",
              Flags, (ULONG)Status, _ReturnAddress());
     return Status;
@@ -2373,7 +2373,7 @@ BCryptVerifySignature(
     ULONG Flags)
 {
     NTSTATUS Status = KsecVerifySignatureImpl(Handle, Padding, Hash, HashSize, Signature, SignatureSize, Flags);
-    DbgPrint("KSECDIAG: VerifySignature hashsize=%lx sigsize=%lx flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: VerifySignature hashsize=%lx sigsize=%lx flags=%lx st=%08lx caller=%p\n",
              HashSize, SignatureSize, Flags, (ULONG)Status, _ReturnAddress());
     return Status;
 }
