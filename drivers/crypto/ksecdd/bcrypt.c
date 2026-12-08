@@ -745,10 +745,10 @@ BCryptOpenAlgorithmProvider(
     ULONG Flags)
 {
     NTSTATUS Status = KsecOpenAlgorithmProviderImpl(Handle, AlgorithmId, Implementation, Flags);
-    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: OpenAlgorithmProvider %ls impl=%ls flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: OpenAlgorithmProvider %ls impl=%ls flags=%lx st=%08lx caller=%p pid=%x\n",
              AlgorithmId != NULL ? AlgorithmId : L"(null)",
              Implementation != NULL ? Implementation : L"(null)",
-             Flags, (ULONG)Status, _ReturnAddress());
+             Flags, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
     return Status;
 }
 
@@ -781,9 +781,9 @@ KsecResetHash(
         SymCryptHashInit(Hash->HashAlgorithm, &Hash->State.Hash);
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptCreateHash(
+KsecCreateHashImpl(
     BCRYPT_ALG_HANDLE AlgorithmHandle,
     BCRYPT_HASH_HANDLE *HashHandle,
     PUCHAR Object,
@@ -861,9 +861,9 @@ BCryptCreateHash(
     return STATUS_SUCCESS;
 }
 
-NTSTATUS
+static NTSTATUS
 WINAPI
-BCryptHashData(
+KsecHashDataImpl(
     BCRYPT_HASH_HANDLE Handle,
     PUCHAR Input,
     ULONG InputSize,
@@ -905,7 +905,21 @@ BCryptHashData(
 
 NTSTATUS
 WINAPI
-BCryptFinishHash(
+BCryptHashData(
+    BCRYPT_HASH_HANDLE Hash,
+    PUCHAR Input,
+    ULONG InputSize,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecHashDataImpl(Hash, Input, InputSize, Flags);
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: HashData size=%lx st=%08lx caller=%p pid=%x\n",
+                   InputSize, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
+    return Status;
+}
+
+static NTSTATUS
+WINAPI
+KsecFinishHashImpl(
     BCRYPT_HASH_HANDLE Handle,
     PUCHAR Output,
     ULONG OutputSize,
@@ -933,6 +947,37 @@ BCryptFinishHash(
     if (Hash->Header.Flags & KSEC_HASH_REUSABLE)
         KsecResetHash(Hash);
     return STATUS_SUCCESS;
+}
+
+NTSTATUS
+WINAPI
+BCryptFinishHash(
+    BCRYPT_HASH_HANDLE Hash,
+    PUCHAR Output,
+    ULONG OutputSize,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecFinishHashImpl(Hash, Output, OutputSize, Flags);
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: FinishHash st=%08lx caller=%p pid=%x\n",
+               (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
+    return Status;
+}
+
+NTSTATUS
+WINAPI
+BCryptCreateHash(
+    BCRYPT_ALG_HANDLE AlgorithmHandle,
+    BCRYPT_HASH_HANDLE *HashHandle,
+    PUCHAR Object,
+    ULONG ObjectSize,
+    PUCHAR Secret,
+    ULONG SecretSize,
+    ULONG Flags)
+{
+    NTSTATUS Status = KsecCreateHashImpl(AlgorithmHandle, HashHandle, Object, ObjectSize, Secret, SecretSize, Flags);
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: CreateHash flags=%lx st=%08lx caller=%p pid=%x\n",
+                   Flags, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
+    return Status;
 }
 
 NTSTATUS
@@ -1743,9 +1788,9 @@ BCryptImportKeyPair(
     ULONG Flags)
 {
     NTSTATUS Status = KsecImportKeyPairImpl(AlgorithmHandle, DecryptKey, BlobType, KeyHandle, Input, InputSize, Flags);
-    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: ImportKeyPair blob=%ls size=%lx flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: ImportKeyPair blob=%ls size=%lx flags=%lx st=%08lx caller=%p pid=%x\n",
              BlobType != NULL ? BlobType : L"(null)",
-             InputSize, Flags, (ULONG)Status, _ReturnAddress());
+             InputSize, Flags, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
     return Status;
 }
 
@@ -2056,8 +2101,8 @@ BCryptSecretAgreement(
     ULONG Flags)
 {
     NTSTATUS Status = KsecSecretAgreementImpl(PrivateKeyHandle, PublicKeyHandle, SecretHandle, Flags);
-    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: SecretAgreement flags=%lx st=%08lx caller=%p\n",
-             Flags, (ULONG)Status, _ReturnAddress());
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: SecretAgreement flags=%lx st=%08lx caller=%p pid=%x\n",
+             Flags, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
     return Status;
 }
 
@@ -2230,9 +2275,9 @@ BCryptDeriveKey(
     ULONG Flags)
 {
     NTSTATUS Status = KsecDeriveKeyImpl(SecretHandle, Kdf, Parameters, Output, OutputSize, ResultSize, Flags);
-    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: DeriveKey kdf=%ls flags=%lx st=%08lx caller=%p\n",
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: DeriveKey kdf=%ls flags=%lx st=%08lx caller=%p pid=%x\n",
              Kdf != NULL ? Kdf : L"(null)",
-             Flags, (ULONG)Status, _ReturnAddress());
+             Flags, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
     return Status;
 }
 
@@ -2373,8 +2418,8 @@ BCryptVerifySignature(
     ULONG Flags)
 {
     NTSTATUS Status = KsecVerifySignatureImpl(Handle, Padding, Hash, HashSize, Signature, SignatureSize, Flags);
-    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: VerifySignature hashsize=%lx sigsize=%lx flags=%lx st=%08lx caller=%p\n",
-             HashSize, SignatureSize, Flags, (ULONG)Status, _ReturnAddress());
+    DbgPrintEx(DPFLTR_DEFAULT_ID, DPFLTR_ERROR_LEVEL, "KSECDIAG: VerifySignature hashsize=%lx sigsize=%lx flags=%lx st=%08lx caller=%p pid=%x\n",
+             HashSize, SignatureSize, Flags, (ULONG)Status, _ReturnAddress(), (ULONG)(ULONG_PTR)PsGetCurrentProcessId());
     return Status;
 }
 
