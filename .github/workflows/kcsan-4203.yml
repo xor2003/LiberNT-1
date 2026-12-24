@@ -18,6 +18,8 @@ jobs:
 
     - name: Source checkout
       uses: actions/checkout@v6
+      with:
+        fetch-depth: 4
 
     - name: Install host build tools
       run: |
@@ -77,9 +79,11 @@ jobs:
         test -s payload/kmtest.exe
         test -s payload/kmtest_drv.sys
         grep -E '^(ENABLE_KERNEL_KCSAN|ENABLE_ROSTESTS|DBG):' "$out/CMakeCache.txt" >payload/config.txt
-        git rev-parse HEAD HEAD~2 >payload/revisions.txt
+        git diff --quiet c4c0823e77a7c7db5f7aaab2b4d5e8a80553fbe4 HEAD -- . ':!.github/workflows/kcsan-4203.yml'
+        git rev-parse HEAD c4c0823e77a7c7db5f7aaab2b4d5e8a80553fbe4 >payload/revisions.txt
         (cd payload && sha256sum ntoskrnl.exe kmtest.exe kmtest_drv.sys > SHA256SUMS)
     - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() }}
       with:
         name: libernt-4203-kcsan-amd64
         path: payload/
