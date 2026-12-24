@@ -70,15 +70,15 @@ jobs:
         ./configure.sh --clang -a amd64 -DREACTOS_TARGET_NT=0xA00 -DENABLE_KERNEL_KCSAN=ON -DENABLE_ROSTESTS=ON -DBOOTLOADER_DEBUG_PORT=FILE -DENABLE_CCACHE=OFF
         out=output-Clang-amd64-debug
         ninja -C "$out" submodules
-        ninja -C "$out" ntoskrnl kmtest kmtest_drv liberntimg
+        ninja -C "$out" ntoskrnl kmtest kmtest_drv
         mkdir payload
-        cp "$out/LiberNT.img" payload/
+        cp "$out/ntos/ntoskrnl.exe" payload/
         find "$out/modules/rostests" -type f \( -name kmtest.exe -o -name kmtest_drv.sys \) -exec cp '{}' payload/ \;
         test -s payload/kmtest.exe
         test -s payload/kmtest_drv.sys
         grep -E '^(ENABLE_KERNEL_KCSAN|ENABLE_ROSTESTS|DBG):' "$out/CMakeCache.txt" >payload/config.txt
-        git rev-parse HEAD HEAD^ >payload/revisions.txt
-        (cd payload && sha256sum LiberNT.img kmtest.exe kmtest_drv.sys > SHA256SUMS)
+        git rev-parse HEAD HEAD~2 >payload/revisions.txt
+        (cd payload && sha256sum ntoskrnl.exe kmtest.exe kmtest_drv.sys > SHA256SUMS)
     - uses: actions/upload-artifact@v7
       with:
         name: libernt-4203-kcsan-amd64
