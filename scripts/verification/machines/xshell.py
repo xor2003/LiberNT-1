@@ -1143,8 +1143,8 @@ try {{
 
 def initialize_control(xs, deadline, transcript):
     last_error = None
-    for attempt in range(1, 4):
-        timeout = timeout_for(deadline, 20, "control directory initialization")
+    for attempt in range(1, 9):
+        timeout = timeout_for(deadline, 45, "control directory initialization")
         try:
             out = xs.ps64(control_init_script(), timeout)
         except XshellTimeout as exc:
@@ -1160,7 +1160,7 @@ def initialize_control(xs, deadline, transcript):
         if "CONTROL-INIT-OK" in out:
             return
         raise XshellChannelError("guest control directory initialization failed: " + out[-240:])
-    raise XshellChannelError("guest control directory initialization did not answer after 3 attempts") from last_error
+    raise XshellChannelError("guest control directory initialization did not answer after 8 attempts") from last_error
 
 
 def upload_payload_archive(xs, archive, file_count, deadline, transcript):
@@ -1247,7 +1247,7 @@ def upload_payload_archive(xs, archive, file_count, deadline, transcript):
 
 def install_launcher(xs, job_name, deadline, transcript):
     launcher = launcher_text(job_name).encode("ascii")
-    timeout = timeout_for(deadline, 20, "launcher installation")
+    timeout = timeout_for(deadline, 60, "launcher installation")
     out = xs.ps64(install_launcher_script(launcher), timeout)
     transcript.command("PS64 install-launcher", timeout, out)
     if "LAUNCHER-READY" not in out:
@@ -1256,7 +1256,7 @@ def install_launcher(xs, job_name, deadline, transcript):
 
 
 def start_guest_job(xs, deadline, transcript):
-    timeout = timeout_for(deadline, 20, "job start")
+    timeout = timeout_for(deadline, 60, "job start")
     out = xs.ps64(start_job_script(), timeout)
     transcript.command("PS64 start-job", timeout, out)
     if "JOB-STARTED" not in out:
