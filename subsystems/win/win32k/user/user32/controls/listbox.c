@@ -3177,6 +3177,9 @@ LRESULT WINAPI ListBoxWndProc_common( HWND hwnd, UINT msg, WPARAM wParam, LPARAM
     case LB_GETLISTBOXINFO:
         return descr->page_size;
 
+    case LBCB_GETCOMBOBOX:
+        return lphc ? (LRESULT)lphc->self : 0;
+
     case LBCB_STARTTRACK:
         if (!lphc) break;
         descr->tracking = TRUE;

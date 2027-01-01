@@ -142,6 +142,7 @@ list(APPEND SOURCE
     GetSetWindowInt.c
     GetPropRace.c
     GetSystemMetrics.c
+    LbcbxGetComboBox.c
     GetTitleBarInfo.c
     GetTitleBarInfoEx.c
     GetUserObjectInformation.c
